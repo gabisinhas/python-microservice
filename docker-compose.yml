@@ -1,0 +1,70 @@
+services:
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: checkout-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: checkout_db
+    ports:
+      - "5442:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./app/infra/init-checkout-user.sql:/docker-entrypoint-initdb.d/init-checkout-user.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d checkout_db"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  #Run Service - Payment
+  payment-service:
+    image: wiremock/wiremock:latest
+    container_name: payment-service-mock
+    ports:
+      - "9081:8080"
+
+    volumes:
+      - ./wiremock/payment:/home/wiremock
+    command: ["--global-response-templating", "--verbose"]
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/__admin/mappings"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  #Run Service -  Inventory
+  inventory-service:
+    image: wiremock/wiremock:latest
+    container_name: inventory-service-mock
+    ports:
+      - "8082:8080"
+    volumes:
+      - ./wiremock/inventory:/home/wiremock
+    command: ["--global-response-templating", "--verbose"]
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/__admin/mappings"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+
+  #Run Service - Order
+  order-service:
+    image: wiremock/wiremock:latest
+    container_name: order-service-mock
+    ports:
+      - "9083:8080"
+    volumes:
+      - ./wiremock/order:/home/wiremock
+    command: ["--global-response-templating", "--verbose"]
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:8080/__admin/mappings"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+
+volumes:
+  postgres_data:
